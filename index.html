@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Countdown">
+<meta name="theme-color" content="#0a0a0f">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Countdown</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :root{
+    --bg:#0a0a0f;
+    --surface:#13131c;
+    --surface2:#1c1c2a;
+    --border:#2a2a3d;
+    --accent:#7c6fff;
+    --text:#f0eeff;
+    --muted:#6b6b8a;
+    --red:#ff4d6b;
+  }
+  html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;overflow:hidden}
+
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;transition:opacity .3s,transform .3s}
+  .screen.hidden{opacity:0;pointer-events:none;transform:translateY(20px)}
+
+  /* HOME */
+  #home{background:var(--bg)}
+  .home-header{padding:52px 24px 16px;display:flex;justify-content:space-between;align-items:center}
+  .home-header h1{font-size:26px;font-weight:800;letter-spacing:-1px}
+  .add-btn{width:44px;height:44px;border-radius:50%;background:var(--accent);border:none;color:#fff;font-size:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .events-list{flex:1;overflow-y:auto;padding:8px 16px 100px;display:flex;flex-direction:column;gap:12px}
+  .events-list::-webkit-scrollbar{display:none}
+  .empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;opacity:.4;padding-bottom:80px}
+  .empty-state .icon{font-size:52px}
+  .empty-state p{font-size:15px;color:var(--muted);text-align:center;line-height:1.5}
+
+  /* EVENT CARD */
+  .event-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:18px;cursor:pointer;transition:transform .15s;position:relative;overflow:hidden}
+  .event-card:active{transform:scale(0.97)}
+  .event-card .card-accent{position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:18px 0 0 18px}
+  .card-inner{padding-left:12px}
+  .event-card h3{font-size:17px;font-weight:700;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:40px}
+  .event-card .deadline-label{font-size:12px;color:var(--muted);font-family:'DM Mono',monospace;margin-bottom:10px}
+  .time-parts{display:flex;gap:16px;flex-wrap:wrap}
+  .time-part .val{font-family:'DM Mono',monospace;font-size:28px;font-weight:300;line-height:1}
+  .time-part .lbl{font-size:10px;color:var(--muted);letter-spacing:.08em;margin-top:2px}
+  .card-actions{position:absolute;top:14px;right:14px}
+  .icon-btn{width:32px;height:32px;border-radius:50%;background:var(--surface2);border:none;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px}
+  .expired-badge{display:inline-block;background:#ff4d6b22;color:var(--red);font-size:11px;padding:2px 8px;border-radius:20px;font-family:'DM Mono',monospace;margin-top:6px}
+
+  /* FULL TIMER */
+  #timer-screen{background:var(--bg);align-items:center;justify-content:center;z-index:10}
+  .timer-bg-ring{position:absolute;width:340px;height:340px;border-radius:50%;border:1px solid var(--border);opacity:.3}
+  .timer-bg-ring2{width:280px;height:280px;border-radius:50%;border:1px solid var(--accent);opacity:.08;position:absolute}
+  .timer-close{position:absolute;top:52px;left:20px;width:40px;height:40px;background:var(--surface);border:1px solid var(--border);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;z-index:1}
+  .timer-edit{position:absolute;top:52px;right:20px;width:40px;height:40px;background:var(--surface);border:1px solid var(--border);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;z-index:1}
+  .timer-title{position:absolute;top:108px;font-size:18px;font-weight:700;letter-spacing:-.5px;text-align:center;width:100%;padding:0 70px}
+  .timer-deadline{position:absolute;top:140px;font-size:12px;color:var(--muted);font-family:'DM Mono',monospace;width:100%;text-align:center}
+  .timer-center{display:flex;flex-direction:column;align-items:center;gap:6px;z-index:1}
+  .timer-days{font-family:'DM Mono',monospace;font-size:100px;font-weight:300;line-height:1;letter-spacing:-4px}
+  .timer-days-label{font-size:13px;color:var(--muted);letter-spacing:.15em}
+  .timer-subparts{display:flex;gap:28px;margin-top:18px}
+  .timer-sub .v{font-family:'DM Mono',monospace;font-size:36px;font-weight:300;line-height:1;text-align:center}
+  .timer-sub .l{font-size:10px;color:var(--muted);letter-spacing:.12em;margin-top:3px;text-align:center}
+  .timer-progress{position:absolute;bottom:90px;left:50%;transform:translateX(-50%);width:200px;height:3px;background:var(--surface2);border-radius:4px;overflow:hidden}
+  .timer-progress-fill{height:100%;border-radius:4px;transition:width .5s}
+  .timer-deadline-abs{position:absolute;bottom:60px;font-size:12px;color:var(--muted);font-family:'DM Mono',monospace;width:100%;text-align:center}
+  .expired-screen{font-size:60px;margin-bottom:16px}
+  .expired-msg{font-size:22px;font-weight:800;color:var(--red)}
+  .expired-sub{font-size:14px;color:var(--muted);margin-top:8px;text-align:center;padding:0 40px}
+
+  /* FORM */
+  #form-screen{background:var(--bg);z-index:20;overflow-y:auto}
+  .form-header{padding:52px 20px 20px;display:flex;align-items:center;gap:14px}
+  .back-btn{width:40px;height:40px;background:var(--surface);border:1px solid var(--border);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;flex-shrink:0}
+  .form-header h2{font-size:22px;font-weight:800}
+  .form-body{padding:0 20px 100px;display:flex;flex-direction:column;gap:20px}
+  .form-group{display:flex;flex-direction:column;gap:8px}
+  .form-group label{font-size:13px;color:var(--muted);letter-spacing:.08em}
+  .form-group input,.form-group select{background:var(--surface);border:1px solid var(--border);border-radius:12px;color:var(--text);font-family:'Syne',sans-serif;font-size:16px;padding:14px 16px;outline:none;width:100%;transition:border-color .2s;-webkit-appearance:none}
+  .form-group input:focus{border-color:var(--accent)}
+  .mode-toggle{display:flex;background:var(--surface);border-radius:12px;padding:4px;gap:4px}
+  .mode-btn{flex:1;padding:10px;border:none;background:transparent;color:var(--muted);border-radius:9px;font-family:'Syne',sans-serif;font-size:14px;cursor:pointer;transition:all .2s}
+  .mode-btn.active{background:var(--accent);color:#fff}
+  .from-now-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .from-now-item{display:flex;flex-direction:column;gap:4px}
+  .from-now-item label{font-size:11px;color:var(--muted)}
+  .from-now-item input{text-align:center;padding:12px 8px}
+  .preview-date{background:var(--surface2);border-radius:10px;padding:10px 14px;font-family:'DM Mono',monospace;font-size:13px;color:var(--accent);margin-top:4px}
+  .color-picker{display:flex;gap:10px;flex-wrap:wrap}
+  .color-dot{width:34px;height:34px;border-radius:50%;cursor:pointer;border:3px solid transparent;transition:transform .15s,border-color .2s}
+  .color-dot.selected{border-color:#fff;transform:scale(1.1)}
+  .save-btn{background:var(--accent);color:#fff;border:none;border-radius:14px;padding:16px;font-family:'Syne',sans-serif;font-size:17px;font-weight:700;cursor:pointer;width:100%}
+  .del-btn{background:transparent;color:var(--red);border:1px solid #ff4d6b33;border-radius:14px;padding:14px;font-family:'Syne',sans-serif;font-size:15px;cursor:pointer;width:100%}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<div class="screen" id="home">
+  <div class="home-header">
+    <h1>Countdowns</h1>
+    <button class="add-btn" onclick="openForm()">+</button>
+  </div>
+  <div id="events-container"></div>
+</div>
+
+<div class="screen hidden" id="timer-screen">
+  <div class="timer-bg-ring"></div>
+  <div class="timer-bg-ring2" id="t-ring2"></div>
+  <div class="timer-close" onclick="closeTimer()">←</div>
+  <div class="timer-edit" onclick="editCurrent()">✎</div>
+  <div class="timer-title" id="t-title"></div>
+  <div class="timer-deadline" id="t-deadline-top"></div>
+  <div class="timer-center" id="t-center"></div>
+  <div class="timer-progress"><div class="timer-progress-fill" id="t-progress"></div></div>
+  <div class="timer-deadline-abs" id="t-deadline-abs"></div>
+</div>
+
+<div class="screen hidden" id="form-screen">
+  <div class="form-header">
+    <div class="back-btn" onclick="closeForm()">←</div>
+    <h2 id="form-title">New Event</h2>
+  </div>
+  <div class="form-body">
+    <div class="form-group">
+      <label>EVENT NAME</label>
+      <input id="f-name" type="text" placeholder="e.g. Project deadline" maxlength="50">
+    </div>
+    <div class="form-group">
+      <label>DEADLINE MODE</label>
+      <div class="mode-toggle">
+        <button class="mode-btn active" id="mode-rel" onclick="setMode('relative')">From today</button>
+        <button class="mode-btn" id="mode-abs" onclick="setMode('absolute')">Exact date</button>
+      </div>
+    </div>
+    <div id="relative-section">
+      <div class="form-group">
+        <label>TIME FROM NOW</label>
+        <div class="from-now-grid">
+          <div class="from-now-item"><label>Days</label><input id="f-days" type="number" min="0" value="0" oninput="updatePreview()"></div>
+          <div class="from-now-item"><label>Hours</label><input id="f-hours" type="number" min="0" max="23" value="0" oninput="updatePreview()"></div>
+          <div class="from-now-item"><label>Mins</label><input id="f-mins" type="number" min="0" max="59" value="0" oninput="updatePreview()"></div>
+        </div>
+        <div class="from-now-grid" style="margin-top:8px">
+          <div class="from-now-item"><label>Weeks</label><input id="f-weeks" type="number" min="0" value="0" oninput="updatePreview()"></div>
+          <div class="from-now-item"><label>Months</label><input id="f-months" type="number" min="0" value="0" oninput="updatePreview()"></div>
+          <div class="from-now-item"><label>Years</label><input id="f-years" type="number" min="0" value="0" oninput="updatePreview()"></div>
+        </div>
+        <div class="preview-date" id="preview-date">Deadline: —</div>
+      </div>
+    </div>
+    <div id="absolute-section" class="hidden">
+      <div class="form-group">
+        <label>DATE & TIME</label>
+        <input id="f-datetime" type="datetime-local">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>COLOR</label>
+      <div class="color-picker" id="color-picker"></div>
+    </div>
+    <button class="save-btn" onclick="saveEvent()">Save Event</button>
+    <button class="del-btn hidden" id="del-btn" onclick="deleteEvent()">Delete Event</button>
+  </div>
+</div>
+
+<script>
+const COLORS=['#7c6fff','#ff6b8a','#4dffa6','#ffb84d','#4dc3ff','#ff8f4d','#d44dff','#4dffd4'];
+let events=JSON.parse(localStorage.getItem('countdown_events')||'[]');
+let editingId=null,currentTimerEvent=null,timerInterval=null,mode='relative';
+
+function buildColorPicker(sel){
+  const cp=document.getElementById('color-picker');
+  cp.innerHTML='';
+  COLORS.forEach(c=>{
+    const d=document.createElement('div');
+    d.className='color-dot'+(c===sel?' selected':'');
+    d.style.background=c;
+    d.onclick=()=>{cp.querySelectorAll('.color-dot').forEach(x=>x.classList.remove('selected'));d.classList.add('selected')};
+    cp.appendChild(d);
+  });
+}
+function getSelectedColor(){const s=document.querySelector('.color-dot.selected');return s?s.style.background:COLORS[0]}
+
+function setMode(m){
+  mode=m;
+  document.getElementById('mode-rel').classList.toggle('active',m==='relative');
+  document.getElementById('mode-abs').classList.toggle('active',m==='absolute');
+  document.getElementById('relative-section').classList.toggle('hidden',m!=='relative');
+  document.getElementById('absolute-section').classList.toggle('hidden',m!=='absolute');
+}
+
+function updatePreview(){
+  const d=+document.getElementById('f-days').value||0;
+  const h=+document.getElementById('f-hours').value||0;
+  const mi=+document.getElementById('f-mins').value||0;
+  const w=+document.getElementById('f-weeks').value||0;
+  const mo=+document.getElementById('f-months').value||0;
+  const y=+document.getElementById('f-years').value||0;
+  const t=new Date();
+  t.setFullYear(t.getFullYear()+y);t.setMonth(t.getMonth()+mo);
+  t.setDate(t.getDate()+d+w*7);t.setHours(t.getHours()+h);t.setMinutes(t.getMinutes()+mi);
+  document.getElementById('preview-date').textContent='Deadline: '+(t<=new Date()?'—':t.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}));
+}
+
+function getRelativeTarget(){
+  const d=+document.getElementById('f-days').value||0,h=+document.getElementById('f-hours').value||0;
+  const mi=+document.getElementById('f-mins').value||0,w=+document.getElementById('f-weeks').value||0;
+  const mo=+document.getElementById('f-months').value||0,y=+document.getElementById('f-years').value||0;
+  const t=new Date();
+  t.setFullYear(t.getFullYear()+y);t.setMonth(t.getMonth()+mo);
+  t.setDate(t.getDate()+d+w*7);t.setHours(t.getHours()+h);t.setMinutes(t.getMinutes()+mi);
+  return t;
+}
+
+function openForm(ev=null){
+  editingId=ev?ev.id:null;
+  document.getElementById('form-title').textContent=ev?'Edit Event':'New Event';
+  document.getElementById('f-name').value=ev?ev.name:'';
+  document.getElementById('del-btn').classList.toggle('hidden',!ev);
+  buildColorPicker(ev?ev.color:COLORS[0]);
+  if(ev){
+    setMode('absolute');
+    const t=new Date(ev.deadline),pad=n=>String(n).padStart(2,'0');
+    document.getElementById('f-datetime').value=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}T${pad(t.getHours())}:${pad(t.getMinutes())}`;
+  } else {
+    ['f-days','f-hours','f-mins','f-weeks','f-months','f-years'].forEach(id=>document.getElementById(id).value=0);
+    setMode('relative');updatePreview();
+    const n=new Date(),pad=x=>String(x).padStart(2,'0');
+    document.getElementById('f-datetime').value=`${n.getFullYear()}-${pad(n.getMonth()+1)}-${pad(n.getDate())}T23:59`;
+  }
+  show('form-screen');
+}
+
+function closeForm(){show('home');renderHome()}
+
+function saveEvent(){
+  const name=document.getElementById('f-name').value.trim();
+  if(!name){document.getElementById('f-name').style.borderColor='var(--red)';return}
+  document.getElementById('f-name').style.borderColor='';
+  let deadline;
+  if(mode==='relative'){deadline=getRelativeTarget().toISOString();}
+  else{const v=document.getElementById('f-datetime').value;if(!v)return;deadline=new Date(v).toISOString();}
+  if(editingId){events=events.map(e=>e.id===editingId?{...e,name,deadline,color:getSelectedColor()}:e);}
+  else{events.push({id:Date.now().toString(),name,deadline,color:getSelectedColor(),created:new Date().toISOString()});}
+  localStorage.setItem('countdown_events',JSON.stringify(events));
+  closeForm();
+}
+
+function deleteEvent(){
+  if(!editingId)return;
+  events=events.filter(e=>e.id!==editingId);
+  localStorage.setItem('countdown_events',JSON.stringify(events));
+  if(currentTimerEvent&&currentTimerEvent.id===editingId)closeTimer();
+  closeForm();
+}
+
+function getRemaining(deadline){
+  const diff=new Date(deadline).getTime()-Date.now();
+  if(diff<=0)return null;
+  const s=Math.floor(diff/1000);
+  return{days:Math.floor(s/86400),hours:Math.floor((s%86400)/3600),mins:Math.floor((s%3600)/60),secs:s%60,totalMs:diff};
+}
+
+function fmt(iso){return new Date(iso).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function pad(n){return String(n).padStart(2,'0')}
+
+function renderHome(){
+  const c=document.getElementById('events-container');
+  if(!events.length){
+    c.className='';c.style.cssText='flex:1;display:flex;flex-direction:column';
+    c.innerHTML='<div class="empty-state"><div class="icon">⏳</div><p>No events yet.<br>Tap + to add your first countdown.</p></div>';
+    return;
+  }
+  c.className='events-list';c.style.cssText='';
+  const sorted=[...events].sort((a,b)=>new Date(a.deadline)-new Date(b.deadline));
+  c.innerHTML=sorted.map(ev=>{
+    const rem=getRemaining(ev.deadline);
+    const timeHtml=!rem
+      ?`<div class="expired-badge">EXPIRED</div>`
+      :`<div class="time-parts">
+          <div class="time-part"><div class="val">${pad(rem.days)}</div><div class="lbl">DAYS</div></div>
+          <div class="time-part"><div class="val">${pad(rem.hours)}</div><div class="lbl">HRS</div></div>
+          <div class="time-part"><div class="val">${pad(rem.mins)}</div><div class="lbl">MIN</div></div>
+          <div class="time-part"><div class="val">${pad(rem.secs)}</div><div class="lbl">SEC</div></div>
+        </div>`;
+    return`<div class="event-card" onclick="openTimer('${ev.id}')">
+      <div class="card-accent" style="background:${ev.color}"></div>
+      <div class="card-inner">
+        <div class="card-actions">
+          <button class="icon-btn" onclick="event.stopPropagation();openForm(events.find(e=>e.id==='${ev.id}'))">✎</button>
+        </div>
+        <h3>${esc(ev.name)}</h3>
+        <div class="deadline-label">${fmt(ev.deadline)}</div>
+        ${timeHtml}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openTimer(id){
+  const ev=events.find(e=>e.id===id);if(!ev)return;
+  currentTimerEvent=ev;
+  document.getElementById('t-title').textContent=ev.name;
+  document.getElementById('t-deadline-top').textContent='Due '+fmt(ev.deadline);
+  document.getElementById('t-deadline-abs').textContent=fmt(ev.deadline);
+  document.getElementById('t-progress').style.background=ev.color;
+  document.getElementById('t-ring2').style.borderColor=ev.color;
+  show('timer-screen');renderTimer();
+  clearInterval(timerInterval);timerInterval=setInterval(renderTimer,1000);
+}
+
+function renderTimer(){
+  if(!currentTimerEvent)return;
+  const rem=getRemaining(currentTimerEvent.deadline);
+  const center=document.getElementById('t-center');
+  const prog=document.getElementById('t-progress');
+  if(!rem){
+    center.innerHTML=`<div class="expired-screen">🎯</div><div class="expired-msg">TIME'S UP</div><div class="expired-sub">${esc(currentTimerEvent.name)}</div>`;
+    prog.style.width='100%';prog.style.background='var(--red)';clearInterval(timerInterval);return;
+  }
+  const created=currentTimerEvent.created?new Date(currentTimerEvent.created).getTime():new Date(currentTimerEvent.deadline).getTime()-86400000;
+  const total=new Date(currentTimerEvent.deadline).getTime()-created;
+  const pct=Math.min(100,Math.max(0,((Date.now()-created)/total)*100));
+  prog.style.width=pct+'%';
+  center.innerHTML=`
+    <div class="timer-days" style="color:${currentTimerEvent.color}">${pad(rem.days)}</div>
+    <div class="timer-days-label">DAYS REMAINING</div>
+    <div class="timer-subparts">
+      <div class="timer-sub"><div class="v">${pad(rem.hours)}</div><div class="l">HRS</div></div>
+      <div class="timer-sub"><div class="v">${pad(rem.mins)}</div><div class="l">MIN</div></div>
+      <div class="timer-sub"><div class="v">${pad(rem.secs)}</div><div class="l">SEC</div></div>
+    </div>`;
+}
+
+function closeTimer(){clearInterval(timerInterval);currentTimerEvent=null;show('home')}
+function editCurrent(){if(!currentTimerEvent)return;const ev=events.find(e=>e.id===currentTimerEvent.id);closeTimer();openForm(ev)}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden'));document.getElementById(id).classList.remove('hidden')}
+
+renderHome();
+setInterval(()=>{if(!document.getElementById('home').classList.contains('hidden'))renderHome()},1000);
+updatePreview();
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('sw.js').then(r=>console.log('SW registered',r)).catch(e=>console.log('SW error',e));
+  });
+}
+</script>
+</body>
+</html>
